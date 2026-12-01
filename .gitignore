@@ -20,3 +20,5 @@ resultados_img02/
 # Projeto 3 - cache do dataset e do matplotlib (nao versionar)
 dados_fashion_mnist/
 .mplcache/
+
+dados_cifar10/

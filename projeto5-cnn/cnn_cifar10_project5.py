@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # =============================================================================
 # Introducao as Redes Neurais Artificiais
 # Projeto 5 - Redes Neurais Convolucionais (CNN)
@@ -115,7 +114,7 @@ def preparar_dados(batch_size=128, frac_val=0.1):
     val_ds = torch.utils.data.Subset(treino_sem_aug, list(val_idx))
 
     # num_workers acelera o carregamento; pin_memory ajuda no uso da GPU.
-    comum = dict(num_workers=2, pin_memory=(DEVICE.type == "cuda"))
+    comum = dict(num_workers=4, pin_memory=(DEVICE.type == "cuda"), persistent_workers=True)
     dl_treino = DataLoader(treino_ds, batch_size=batch_size, shuffle=True, **comum)
     dl_val = DataLoader(val_ds, batch_size=batch_size, shuffle=False, **comum)
     dl_teste = DataLoader(teste, batch_size=batch_size, shuffle=False, **comum)
@@ -474,7 +473,7 @@ def main():
         n_par = contar_parametros(modelo)
         print(f"\n{nome}  ({n_par:,} parametros)")
         hist = treinar(modelo, dl_treino, dl_val, lr=1e-3,
-                       max_epocas=30, paciencia=6)
+                       max_epocas=30, paciencia=6, verbose=True)
         print(f"  -> melhor val_acc = {hist['melhor_val_acc']*100:.2f}%")
         resultados[nome] = dict(val_acc=hist["melhor_val_acc"], params=n_par,
                                 hist=hist, modelo=modelo, cfg=cfg)
@@ -530,7 +529,7 @@ def main():
     mlp = MLP(oculta=512, dropout=0.2)
     n_par_mlp = contar_parametros(mlp)
     print(f"MLP ({n_par_mlp:,} parametros)")
-    treinar(mlp, dl_treino, dl_val, lr=1e-3, max_epocas=30, paciencia=6)
+    treinar(mlp, dl_treino, dl_val, lr=1e-3, max_epocas=30, paciencia=6, verbose=True)
     y_true_mlp, y_pred_mlp = prever_tudo(mlp, dl_teste)
     acc_mlp = accuracy_score(y_true_mlp, y_pred_mlp)
     print(f"  -> acuracia de teste da MLP = {acc_mlp*100:.2f}%")
