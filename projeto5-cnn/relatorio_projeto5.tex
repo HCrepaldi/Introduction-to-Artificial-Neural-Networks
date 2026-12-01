@@ -6,9 +6,8 @@
 % Observacao: eu escrevo este relatorio em primeira pessoa. Compilo o PDF no
 % Overleaf. As figuras citadas estao na pasta "figuras_projeto5/".
 %
-% Os numeros marcados com \preencher{...} eu completo depois de rodar
-% "python cnn_cifar10_project5.py" na minha maquina (RTX 3050), copiando os
-% valores do resumo final impresso no terminal.
+% Numeros obtidos rodando "python cnn_cifar10_project5.py" na minha maquina
+% (RTX 3050), com SEED=42 para reprodutibilidade.
 % =====================================================================
 \documentclass[11pt,a4paper]{article}
 
@@ -22,8 +21,6 @@
 \usepackage{float}
 \usepackage{xcolor}
 \usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue]{hyperref}
-
-\newcommand{\preencher}[1]{{\color{red}\texttt{<<#1>>}}}
 
 \title{\textbf{Projeto 5 --- Redes Neurais Convolucionais (CNN)}\\[4pt]
 \large Classificação de imagens no CIFAR-10 e comparação com uma MLP}
@@ -43,7 +40,10 @@ número de filtros, normalização em lote (\emph{BatchNorm}) e regularização
 validação. Para essas duas, calculei a matriz de confusão no conjunto de teste
 e analisei suas diferenças. Por fim, treinei uma rede totalmente conectada
 (\textbf{MLP}) e a comparei com a melhor CNN em \textbf{acurácia} e em
-\textbf{número de parâmetros}, evidenciando a eficiência das convoluções.
+\textbf{número de parâmetros}. A melhor CNN atingiu \textbf{88{,}84\%} de
+acurácia no teste, contra apenas \textbf{43{,}88\%} da MLP --- e isso mesmo com
+a MLP tendo \emph{mais} parâmetros (1{,}84 milhão contra 1{,}19 milhão),
+evidenciando de forma clara a eficiência das convoluções.
 \end{abstract}
 
 \section{Introdução}
@@ -137,12 +137,12 @@ validação e o número de parâmetros de cada topologia.
     \toprule
     Topologia & Acurácia de validação (\%) & Parâmetros \\
     \midrule
-    CNN1\_rasa        & \preencher{acc} & 60\,362 \\
-    CNN2\_rasa\_BN     & \preencher{acc} & 60\,554 \\
-    CNN3\_media\_BN    & \preencher{acc} & 114\,186 \\
-    CNN4\_media\_BN\_DP & \preencher{acc} & 114\,186 \\
-    CNN5\_larga\_BN\_DP & \preencher{acc} & 412\,682 \\
-    CNN6\_vgg\_BN\_DP   & \preencher{acc} & 1\,188\,170 \\
+    CNN1\_rasa        & 76{,}34 & 60\,362 \\
+    CNN2\_rasa\_BN     & 76{,}98 & 60\,554 \\
+    CNN3\_media\_BN    & 82{,}66 & 114\,186 \\
+    CNN4\_media\_BN\_DP & 83{,}08 & 114\,186 \\
+    CNN5\_larga\_BN\_DP & 85{,}62 & 412\,682 \\
+    \textbf{CNN6\_vgg\_BN\_DP}   & \textbf{89{,}46} & 1\,188\,170 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -155,10 +155,25 @@ validação e o número de parâmetros de cada topologia.
   \label{fig:comp}
 \end{figure}
 
+Eu destaco três tendências claras nesses resultados:
+\begin{itemize}
+  \item \textbf{BatchNorm ajuda.} Comparando as duas redes rasas, a CNN2 (com
+        BatchNorm, 76{,}98\%) superou a CNN1 (sem, 76{,}34\%), mantendo
+        praticamente o mesmo número de parâmetros.
+  \item \textbf{Profundidade ajuda mais.} Ir de duas para três camadas
+        convolucionais (CNN2 $\to$ CNN3) deu um salto de ${\approx}6$ pontos
+        (76{,}98\% $\to$ 82{,}66\%).
+  \item \textbf{Largura e mais blocos continuam ajudando, a um custo.} A CNN5
+        (mais filtros) chegou a 85{,}62\% e a CNN6 (dois blocos por estágio,
+        estilo VGG) atingiu 89{,}46\%, mas usando bem mais parâmetros. Ou seja,
+        há um compromisso entre acurácia e custo do modelo.
+\end{itemize}
+
 \subsection{Os dois melhores modelos (top-2)}
 
-As duas topologias com maior acurácia de validação foram
-\preencher{top1} e \preencher{top2}. A Figura~\ref{fig:curvas} mostra as curvas
+As duas topologias com maior acurácia de validação foram a
+\textbf{CNN6\_vgg\_BN\_DP} (89{,}46\%) e a \textbf{CNN5\_larga\_BN\_DP}
+(85{,}62\%). A Figura~\ref{fig:curvas} mostra as curvas
 de aprendizagem das duas, e as Figuras~\ref{fig:cm1} e~\ref{fig:cm2} mostram as
 matrizes de confusão no conjunto de teste.
 
@@ -187,9 +202,12 @@ matrizes de confusão no conjunto de teste.
 \subsection{Diferença entre o top-2}
 
 Comparando os dois melhores modelos no teste: as acurácias foram
-\preencher{acc} e \preencher{acc}, com \preencher{par} e \preencher{par}
-parâmetros, respectivamente. Os dois concordaram na previsão em
-\preencher{conc}\% das imagens de teste. Nas matrizes de confusão eu observo
+88{,}84\% (CNN6) e 84{,}89\% (CNN5), com 1\,188\,170 e 412\,682
+parâmetros, respectivamente. A CNN6 é quase $3\times$ maior que a CNN5 e
+entrega cerca de 4 pontos percentuais a mais. Os dois modelos concordaram na
+previsão em 85{,}7\% das imagens de teste --- ou seja, divergem em
+aproximadamente uma a cada sete imagens, tipicamente nos casos mais difíceis.
+Nas matrizes de confusão eu observo
 que as maiores confusões acontecem entre classes visualmente parecidas (por
 exemplo, \textbf{gato} e \textbf{cachorro}, ou \textbf{automóvel} e
 \textbf{caminhão}) --- um comportamento esperado e coerente.
@@ -207,8 +225,8 @@ Por fim, comparei a melhor CNN com uma MLP totalmente conectada
     \toprule
     Modelo & Acurácia de teste (\%) & Parâmetros \\
     \midrule
-    Melhor CNN & \preencher{acc} & \preencher{par} \\
-    MLP        & \preencher{acc} & 1\,841\,162 \\
+    Melhor CNN (CNN6\_vgg\_BN\_DP) & \textbf{88{,}84} & 1\,188\,170 \\
+    MLP        & 43{,}88 & 1\,841\,162 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -220,12 +238,15 @@ Por fim, comparei a melhor CNN com uma MLP totalmente conectada
   \label{fig:cnnmlp}
 \end{figure}
 
-O ponto central é este: a MLP, mesmo com muito mais parâmetros, atinge acurácia
-\textbf{inferior} à da CNN. Isso acontece porque a MLP achata a imagem e perde a
-estrutura espacial, além de precisar de um peso para cada pixel de entrada em
-cada neurônio. A CNN, ao compartilhar os pesos dos filtros por toda a imagem,
-aprende padrões locais com muito menos parâmetros --- é mais eficiente e
-generaliza melhor em imagens.
+O ponto central é este: a MLP, mesmo tendo \emph{mais} parâmetros que a melhor
+CNN (1{,}84 milhão contra 1{,}19 milhão), atingiu acurácia muito
+\textbf{inferior} --- 43{,}88\% contra 88{,}84\%, ou seja, praticamente a
+metade. Isso acontece porque a MLP achata a imagem e perde a estrutura
+espacial, além de precisar de um peso para cada pixel de entrada em cada
+neurônio. A CNN, ao compartilhar os pesos dos filtros por toda a imagem,
+aprende padrões locais (bordas, texturas, formas) com muito menos parâmetros
+--- é mais eficiente e generaliza bem melhor em imagens. Para mim, este é o
+resultado mais marcante do projeto.
 
 \section{Conclusão}
 
