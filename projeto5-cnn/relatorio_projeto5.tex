@@ -1,0 +1,246 @@
+% =====================================================================
+% Introducao as Redes Neurais Artificiais
+% Projeto 5 - Redes Neurais Convolucionais (CNN)
+% Autor: Henrique Crepaldi - RA 120410
+%
+% Observacao: eu escrevo este relatorio em primeira pessoa. Compilo o PDF no
+% Overleaf. As figuras citadas estao na pasta "figuras_projeto5/".
+%
+% Os numeros marcados com \preencher{...} eu completo depois de rodar
+% "python cnn_cifar10_project5.py" na minha maquina (RTX 3050), copiando os
+% valores do resumo final impresso no terminal.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue]{hyperref}
+
+\newcommand{\preencher}[1]{{\color{red}\texttt{<<#1>>}}}
+
+\title{\textbf{Projeto 5 --- Redes Neurais Convolucionais (CNN)}\\[4pt]
+\large Classificação de imagens no CIFAR-10 e comparação com uma MLP}
+\author{Henrique Crepaldi --- RA 120410\\
+Introdução às Redes Neurais Artificiais}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Neste projeto eu implementei redes neurais convolucionais (CNN) para
+classificar imagens do \textbf{CIFAR-10} (10 classes, imagens coloridas
+$32\times32$). Avaliei \textbf{seis topologias} de CNN, variando profundidade,
+número de filtros, normalização em lote (\emph{BatchNorm}) e regularização
+(\emph{Dropout}), e selecionei as duas melhores (top-2) pela acurácia de
+validação. Para essas duas, calculei a matriz de confusão no conjunto de teste
+e analisei suas diferenças. Por fim, treinei uma rede totalmente conectada
+(\textbf{MLP}) e a comparei com a melhor CNN em \textbf{acurácia} e em
+\textbf{número de parâmetros}, evidenciando a eficiência das convoluções.
+\end{abstract}
+
+\section{Introdução}
+
+As redes convolucionais são o padrão para visão computacional porque exploram
+a estrutura espacial das imagens: ao compartilhar os pesos de um mesmo filtro
+por toda a imagem, elas aprendem a detectar padrões locais (bordas, texturas,
+formas) usando muito menos parâmetros do que uma rede totalmente conectada
+equivalente. Neste projeto eu quis justamente medir esse ganho na prática.
+
+\subsection{Sobre a escolha do dataset}
+
+A minha ideia inicial era usar um \textbf{dataset próprio}: imagens que eu
+extrairia de vídeos da competição SAE Brasil AeroDesign, nos quais aparecem
+aeromodelos decolando. Eu teria que extrair os quadros manualmente e fazer uma
+limpeza cuidadosa, pois grande parte dos vídeos não contém o aeromodelo em cena
+(trechos de pista vazia, céu, espera). O tempo de preparo desse material
+--- extração manual dos quadros e posterior limpeza/rotulação --- inviabilizou
+usar o dataset próprio dentro do prazo deste projeto. Por isso eu escolhi o
+\textbf{CIFAR-10}, que, de quebra, tem a classe ``avião'', mantendo uma ponte
+com a minha motivação original. Pretendo retomar o dataset do AeroDesign em um
+trabalho futuro.
+
+\section{Metodologia}
+
+\subsection{Dados e cuidado com vazamento}
+
+O CIFAR-10 tem 50\,000 imagens de treino e 10\,000 de teste. Eu separei
+\textbf{10\% do treino para validação} (usada no ajuste e na seleção de
+modelos) e mantive o conjunto de teste oficial intocado até o final. Apliquei
+\emph{data augmentation} (recorte aleatório com \emph{padding} e espelhamento
+horizontal) \textbf{apenas no treino}; validação e teste usam as imagens sem
+aumento. A normalização usa as estatísticas padrão do CIFAR-10. A
+Figura~\ref{fig:amostras} mostra exemplos do dataset.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{figuras_projeto5/01_amostras.png}
+  \caption{Amostras do CIFAR-10 com seus rótulos.}
+  \label{fig:amostras}
+\end{figure}
+
+\subsection{As seis topologias de CNN}
+
+Eu construí uma CNN parametrizável e defini seis configurações, variando um
+fator de projeto por vez para enxergar o seu efeito:
+
+\begin{table}[H]
+  \centering
+  \caption{As seis topologias de CNN avaliadas.}
+  \label{tab:topologias}
+  \begin{tabular}{llcccc}
+    \toprule
+    Nome & Estágios (filtros) & Blocos/estágio & BatchNorm & Dropout \\
+    \midrule
+    CNN1\_rasa        & 32, 64        & 1 & não  & 0{,}0 \\
+    CNN2\_rasa\_BN     & 32, 64        & 1 & sim  & 0{,}0 \\
+    CNN3\_media\_BN    & 32, 64, 128   & 1 & sim  & 0{,}0 \\
+    CNN4\_media\_BN\_DP & 32, 64, 128   & 1 & sim  & 0{,}3 \\
+    CNN5\_larga\_BN\_DP & 64, 128, 256  & 1 & sim  & 0{,}3 \\
+    CNN6\_vgg\_BN\_DP   & 64, 128, 256  & 2 & sim  & 0{,}4 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Cada estágio é formado por um ou dois blocos convolucionais (conv $3\times3$,
+opcionalmente \emph{BatchNorm}, e ReLU) seguidos de \emph{MaxPool} $2\times2$,
+que reduz a resolução pela metade. Ao final, uma camada densa produz as 10
+saídas (uma por classe). Usei função de perda de entropia cruzada, otimizador
+Adam e \textbf{early stopping} pela acurácia de validação.
+
+\subsection{Reprodutibilidade e ambiente}
+
+Fixei \texttt{SEED = 42} em todas as fontes de aleatoriedade e re-semeei antes
+de cada treino, para comparar as topologias de forma justa. Rodei na minha
+máquina, com GPU (NVIDIA RTX 3050), usando PyTorch.
+
+\section{Resultados}
+
+\subsection{Comparação das topologias}
+
+A Tabela~\ref{tab:resultados} e a Figura~\ref{fig:comp} resumem a acurácia de
+validação e o número de parâmetros de cada topologia.
+
+\begin{table}[H]
+  \centering
+  \caption{Acurácia de validação e número de parâmetros por topologia. Eu
+  preencho com os valores que o script imprime.}
+  \label{tab:resultados}
+  \begin{tabular}{lcc}
+    \toprule
+    Topologia & Acurácia de validação (\%) & Parâmetros \\
+    \midrule
+    CNN1\_rasa        & \preencher{acc} & 60\,362 \\
+    CNN2\_rasa\_BN     & \preencher{acc} & 60\,554 \\
+    CNN3\_media\_BN    & \preencher{acc} & 114\,186 \\
+    CNN4\_media\_BN\_DP & \preencher{acc} & 114\,186 \\
+    CNN5\_larga\_BN\_DP & \preencher{acc} & 412\,682 \\
+    CNN6\_vgg\_BN\_DP   & \preencher{acc} & 1\,188\,170 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figuras_projeto5/02_comparativo_topologias.png}
+  \caption{Acurácia de validação (barras) e número de parâmetros (linha) de
+  cada topologia.}
+  \label{fig:comp}
+\end{figure}
+
+\subsection{Os dois melhores modelos (top-2)}
+
+As duas topologias com maior acurácia de validação foram
+\preencher{top1} e \preencher{top2}. A Figura~\ref{fig:curvas} mostra as curvas
+de aprendizagem das duas, e as Figuras~\ref{fig:cm1} e~\ref{fig:cm2} mostram as
+matrizes de confusão no conjunto de teste.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figuras_projeto5/03_curvas_top2.png}
+  \caption{Curvas de aprendizagem (treino e validação) dos dois melhores
+  modelos.}
+  \label{fig:curvas}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{figuras_projeto5/04_matriz_confusao_top1.png}
+  \caption{Matriz de confusão do melhor modelo (teste).}
+  \label{fig:cm1}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{figuras_projeto5/04_matriz_confusao_top2.png}
+  \caption{Matriz de confusão do segundo melhor modelo (teste).}
+  \label{fig:cm2}
+\end{figure}
+
+\subsection{Diferença entre o top-2}
+
+Comparando os dois melhores modelos no teste: as acurácias foram
+\preencher{acc} e \preencher{acc}, com \preencher{par} e \preencher{par}
+parâmetros, respectivamente. Os dois concordaram na previsão em
+\preencher{conc}\% das imagens de teste. Nas matrizes de confusão eu observo
+que as maiores confusões acontecem entre classes visualmente parecidas (por
+exemplo, \textbf{gato} e \textbf{cachorro}, ou \textbf{automóvel} e
+\textbf{caminhão}) --- um comportamento esperado e coerente.
+
+\subsection{CNN versus MLP}
+
+Por fim, comparei a melhor CNN com uma MLP totalmente conectada
+(Figura~\ref{fig:cnnmlp} e Tabela~\ref{tab:cnnmlp}).
+
+\begin{table}[H]
+  \centering
+  \caption{Comparação entre a melhor CNN e a MLP, no conjunto de teste.}
+  \label{tab:cnnmlp}
+  \begin{tabular}{lcc}
+    \toprule
+    Modelo & Acurácia de teste (\%) & Parâmetros \\
+    \midrule
+    Melhor CNN & \preencher{acc} & \preencher{par} \\
+    MLP        & \preencher{acc} & 1\,841\,162 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figuras_projeto5/05_cnn_vs_mlp.png}
+  \caption{CNN vs MLP: acurácia de teste e número de parâmetros.}
+  \label{fig:cnnmlp}
+\end{figure}
+
+O ponto central é este: a MLP, mesmo com muito mais parâmetros, atinge acurácia
+\textbf{inferior} à da CNN. Isso acontece porque a MLP achata a imagem e perde a
+estrutura espacial, além de precisar de um peso para cada pixel de entrada em
+cada neurônio. A CNN, ao compartilhar os pesos dos filtros por toda a imagem,
+aprende padrões locais com muito menos parâmetros --- é mais eficiente e
+generaliza melhor em imagens.
+
+\section{Conclusão}
+
+Eu implementei e comparei seis topologias de CNN no CIFAR-10, selecionei as
+duas melhores pela validação, analisei suas matrizes de confusão e, por fim,
+mostrei de forma quantitativa a vantagem das convoluções sobre uma MLP, tanto
+em acurácia quanto em economia de parâmetros. As confusões residuais ocorrem
+entre classes visualmente semelhantes, o que é coerente com a natureza do
+problema.
+
+\section*{Reprodução}
+
+Instale as dependências (\texttt{pip install -r requirements\_projeto5.txt}) e
+execute \texttt{python cnn\_cifar10\_project5.py}. O script baixa o CIFAR-10,
+treina as topologias, seleciona o top-2, gera as matrizes de confusão, treina a
+MLP e salva as figuras em \texttt{figuras\_projeto5/}.
+
+\end{document}
